@@ -2,11 +2,11 @@ package com.routinebridge
 
 import android.content.ComponentName
 import android.content.Context
-import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 
 import com.rootcore.RootCoreSession
+import com.rootcore.RootCoreValue
 
 internal enum class RoutineExecutionStatus {
     SUCCESS,
@@ -97,21 +97,20 @@ internal class RoutineActionExecutor(
             )
         }
 
-        val extras = Bundle().apply {
-            putLong("EXTRA_KEY_ROUTINE_UUID", routineUuid)
-        }
-
         Log.i(LOG_TAG, "SAMSUNG_LAUNCH request=${requestIds.firstOrNull() ?: "unknown"} related=${requestIds.drop(1).joinToString(",")} uuid=$routineUuid")
         val launchStart = SystemClock.elapsedRealtime()
 
-        session.launchActivity(
-            ComponentName(
+        RootCoreProtocol.launchActivity(
+            session = session,
+            component = ComponentName(
                 "com.samsung.android.app.routines",
                 "com.samsung.android.app.routines.ui.shortcut.ShortcutLaunchActivity"
             ),
-            null,
-            extras,
-            0x10008000
+            action = null,
+            extras = mapOf(
+                "EXTRA_KEY_ROUTINE_UUID" to RootCoreValue.of(routineUuid)
+            ),
+            flags = 0x10008000
         )
 
         Log.i(

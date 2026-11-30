@@ -16,9 +16,14 @@ internal object RootCoreAccess {
     private const val TAG = "RoutineBridge"
 
     private val policy = RootCorePolicy.builder()
+        .allowQueryProvider()
         .allowProviderAuthority(
             "com.samsung.android.app.routines.externalprovider"
         )
+        .allowUriExtension()
+        .allowLaunchActivity()
+        .allowComponentNameExtension()
+        .allowIntentExtension()
         .allowActivity(
             ComponentName(
                 "com.samsung.android.app.routines",
