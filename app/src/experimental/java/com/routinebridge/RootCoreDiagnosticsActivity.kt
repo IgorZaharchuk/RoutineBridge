@@ -404,7 +404,7 @@ class RootCoreDiagnosticsActivity : Activity() {
         append("Loading enabled routines...")
         executor.execute {
             try {
-                val current = session ?: error("Open a session first")
+                val current = requireSession()
                 val routines = ManualRoutineRepository(applicationContext)
                     .load(current)
                     .filter { it.isEnabled == true }
@@ -461,9 +461,15 @@ class RootCoreDiagnosticsActivity : Activity() {
     }
 
     private fun requireSession(): RootCoreSession {
-        val current = session ?: error("Open a session first")
-        check(current.isConnected()) { "RootCore session is disconnected" }
-        return current
+        val current = session
+        if (current != null && current.isConnected()) {
+            return current
+        }
+
+        val replacement = RootCoreAccess.open(applicationContext)
+        session = replacement
+        append("RootCore session reopened")
+        return replacement
     }
 
     private fun providerUri() =
