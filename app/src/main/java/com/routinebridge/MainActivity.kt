@@ -173,7 +173,7 @@ class MainActivity : Activity() {
                     startActivity(
                         Intent().setClassName(
                             this,
-                            "$packageName.RootCoreDiagnosticsActivity"
+                            "com.routinebridge.RootCoreDiagnosticsActivity"
                         )
                     )
                 },
