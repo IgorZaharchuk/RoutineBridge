@@ -167,20 +167,27 @@ class MainActivity : Activity() {
                 marginEnd = dp(6)
             }
         )
-        if (BuildConfig.BUILD_TYPE == "experimental") {
-            header.addView(
-                button(getString(R.string.diagnostics_button)) {
-                    startActivity(
-                        Intent().setClassName(
-                            this,
-                            "com.routinebridge.RootCoreDiagnosticsActivity"
-                        )
-                    )
-                },
-                LinearLayout.LayoutParams(dp(76), dp(40)).apply {
-                    marginEnd = dp(6)
-                }
+        packageManager.getApplicationInfo(
+            packageName,
+            android.content.pm.PackageManager.GET_META_DATA
+        ).metaData?.let { metadata ->
+            val activityName = metadata.getString(
+                "com.routinebridge.VARIANT_ACTION_ACTIVITY"
             )
+            val labelResource = metadata.getInt(
+                "com.routinebridge.VARIANT_ACTION_LABEL",
+                0
+            )
+            if (!activityName.isNullOrBlank() && labelResource != 0) {
+                header.addView(
+                    button(getString(labelResource)) {
+                        startActivity(Intent().setClassName(this, activityName))
+                    },
+                    LinearLayout.LayoutParams(dp(76), dp(40)).apply {
+                        marginEnd = dp(6)
+                    }
+                )
+            }
         }
         header.addView(
             button(getString(R.string.language_switch)) {

@@ -48,7 +48,64 @@ jobs:
           if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             ./gradlew assembleRelease
           else
-            ./gradlew assembleExperimental
+            ./gradlew assembleRelease assembleExperimental
+          fi
+
+      - name: Verify APK variant isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT="$BUILD_TOOLS/aapt"
+          test -x "$AAPT"
+
+          check_apk() {
+            local apk="$1"
+            local expected="$2"
+            local resources="$RUNNER_TEMP/$(basename "$apk").resources"
+
+            test -f "$apk"
+            "$AAPT" dump resources "$apk" > "$resources"
+
+            python3 - "$apk" "$expected" <<'PYTHON'
+          import sys
+          import zipfile
+
+          apk, expected = sys.argv[1:3]
+          with zipfile.ZipFile(apk) as z:
+              dex_files = [n for n in z.namelist()
+                           if n == "classes.dex" or
+                           (n.startswith("classes") and n.endswith(".dex"))]
+              if not dex_files:
+                  raise SystemExit("FAIL: APK has no DEX files")
+              found = any(
+                  b"RootCoreDiagnosticsActivity" in z.read(n)
+                  for n in dex_files
+              )
+
+          if expected == "present" and not found:
+              raise SystemExit("FAIL: diagnostics Activity missing")
+          if expected == "absent" and found:
+              raise SystemExit("FAIL: diagnostics Activity leaked into Release")
+          print(f"PASS: diagnostics Activity {expected}")
+          PYTHON
+
+            if [[ "$expected" == "present" ]]; then
+              grep -q 'diagnostics_' "$resources"
+              echo "PASS: diagnostic resources present"
+            else
+              if grep -q 'diagnostics_' "$resources"; then
+                echo "FAIL: diagnostic resources leaked into Release"
+                return 1
+              fi
+              echo "PASS: no diagnostic resources in Release"
+            fi
+          }
+
+          check_apk app/build/outputs/apk/release/app-release.apk absent
+
+          if [[ "$GITHUB_REF" == "refs/heads/experiment/root-worker" ]]; then
+            check_apk app/build/outputs/apk/experimental/app-experimental.apk present
           fi
 
       - name: Upload Release APK
