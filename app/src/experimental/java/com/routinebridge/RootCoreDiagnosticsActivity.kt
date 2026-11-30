@@ -134,7 +134,7 @@ class RootCoreDiagnosticsActivity : Activity() {
             setTextColor(secondary)
             setPadding(dp(10), dp(10), dp(10), dp(10))
             background = rounded(variant, 8)
-            textIsSelectable = true
+            setTextIsSelectable(true)
         }
         val logScroll = ScrollView(this).apply {
             isFillViewport = true
