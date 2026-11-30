@@ -9,23 +9,24 @@ val releaseKeyAlias = System.getenv("KEY_ALIAS")
 val releaseKeyPassword = System.getenv("KEY_PASSWORD")
 
 val releaseSigningConfigured = listOf(
-    keystorePath,
-    keystorePassword,
-    releaseKeyAlias,
-    releaseKeyPassword
+    keystorePath, keystorePassword, releaseKeyAlias, releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
 android {
     namespace = "com.routinebridge"
     compileSdk = 35
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.routinebridge"
         manifestPlaceholders["appLabel"] = "RoutineBridge"
         minSdk = 29
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.9.9"
+        versionCode = 12
+        versionName = "0.9.10"
     }
 
     if (releaseSigningConfigured) {
@@ -41,19 +42,6 @@ android {
 
     buildTypes {
         getByName("release") {
-            if (releaseSigningConfigured) {
-                signingConfig = signingConfigs.getByName("release")
-            }
-            isMinifyEnabled = false
-        }
-
-        create("experimental") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".experimental"
-            versionNameSuffix = "-experimental"
-            manifestPlaceholders["appLabel"] = "RoutineBridge Experimental"
-            matchingFallbacks += listOf("release")
-
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -81,8 +69,7 @@ tasks.configureEach {
     }
 }
 
-
 dependencies {
-    implementation(project(":root-core"))
+    implementation(files("libs/root-core-release.aar"))
     testImplementation("junit:junit:4.13.2")
 }

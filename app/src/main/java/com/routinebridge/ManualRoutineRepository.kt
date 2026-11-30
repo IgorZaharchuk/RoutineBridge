@@ -2,8 +2,8 @@ package com.routinebridge
 
 import android.content.Context
 import android.net.Uri
-import android.os.Bundle
-import com.routinebridge.rootcore.RootCoreSession
+import com.rootcore.RootCoreSession
+import com.rootcore.RootCoreValue
 
 class ManualRoutineRepository(
     private val context: Context
@@ -24,18 +24,30 @@ class ManualRoutineRepository(
     }
 
     fun load(session: RootCoreSession): List<ManualRoutine> {
-        val result = session.queryProvider(providerUri, null)
+        val result = RootCoreProtocol.queryProvider(
+            session,
+            providerUri.toString()
+        )
 
-        val columns = result.getStringArray("columns")
-            ?: throw IllegalStateException(
-                messages.getString(R.string.provider_missing_columns)
-            )
+        check(result.kind == RootCoreValue.Kind.STRUCT) {
+            messages.getString(R.string.provider_missing_columns)
+        }
 
-        @Suppress("DEPRECATION")
-        val rows = result.getParcelableArrayList<Bundle>("rows")
-            ?: throw IllegalStateException(
-                messages.getString(R.string.provider_missing_rows)
-            )
+        val fields = result.asFields()
+        val columnsValue = fields["columns"]
+        val rowsValue = fields["rows"]
+
+        check(columnsValue?.kind == RootCoreValue.Kind.ARRAY) {
+            messages.getString(R.string.provider_missing_columns)
+        }
+        check(rowsValue?.kind == RootCoreValue.Kind.ARRAY) {
+            messages.getString(R.string.provider_missing_rows)
+        }
+
+        val columns = columnsValue!!.asSequence().map {
+            it.asString()
+        }
+        val rows = rowsValue!!.asSequence()
 
         val uuidIndex = columns.indexOf("uuid")
         val nameIndex = columns.indexOf("name")
@@ -50,14 +62,19 @@ class ManualRoutineRepository(
         }
 
         return rows.mapIndexed { index, row ->
-            val uuid = row.getString("c$uuidIndex")
+            check(row.kind == RootCoreValue.Kind.STRUCT) {
+                messages.getString(R.string.provider_missing_rows)
+            }
+            val cells = row.asFields()
+
+            val uuid = cellString(cells["c$uuidIndex"])
                 ?.toLongOrNull()
                 ?.takeIf { it > 0L }
                 ?: throw IllegalStateException(
                     messages.getString(R.string.provider_invalid_uuid, index + 1)
                 )
 
-            val name = row.getString("c$nameIndex")
+            val name = cellString(cells["c$nameIndex"])
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
                 ?: throw IllegalStateException(
@@ -67,16 +84,33 @@ class ManualRoutineRepository(
             ManualRoutine(
                 uuid = uuid,
                 name = name,
-                isRunning = readBoolean(row, runningIndex),
-                isEnabled = readBoolean(row, enabledIndex)
+                isRunning = readBoolean(cells["c$runningIndex"]),
+                isEnabled = readBoolean(cells["c$enabledIndex"])
             )
         }
     }
 
-    private fun readBoolean(row: Bundle, index: Int): Boolean? {
-        if (index < 0) return null
+    private fun cellString(value: RootCoreValue?): String? {
+        if (value == null) return null
+        return when (value.kind) {
+            RootCoreValue.Kind.NULL,
+            RootCoreValue.Kind.VOID -> null
+            RootCoreValue.Kind.STRING -> value.asString()
+            RootCoreValue.Kind.LONG -> value.asLong().toString()
+            RootCoreValue.Kind.INT -> value.asInt().toString()
+            RootCoreValue.Kind.SHORT -> value.asShort().toString()
+            RootCoreValue.Kind.BYTE -> value.asByte().toString()
+            RootCoreValue.Kind.BOOLEAN -> value.asBoolean().toString()
+            RootCoreValue.Kind.FLOAT -> value.asFloat().toString()
+            RootCoreValue.Kind.DOUBLE -> value.asDouble().toString()
+            else -> throw IllegalStateException(
+                "Unsupported Samsung Provider cell type: ${value.kind}"
+            )
+        }
+    }
 
-        return when (row.getString("c$index")?.trim()?.lowercase()) {
+    private fun readBoolean(value: RootCoreValue?): Boolean? {
+        return when (cellString(value)?.trim()?.lowercase()) {
             "1", "true" -> true
             "0", "false" -> false
             else -> null

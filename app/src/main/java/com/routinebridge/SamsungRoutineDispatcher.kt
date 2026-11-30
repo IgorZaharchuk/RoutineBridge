@@ -5,7 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
-import com.routinebridge.rootcore.RootCoreSession
+import com.rootcore.RootCoreSession
 import java.util.concurrent.Executors
 
 /**
@@ -69,43 +69,32 @@ internal object SamsungRoutineDispatcher {
     }
 
     private fun drainQueue() {
-        var session: RootCoreSession? = null
+        val sessions = RootCoreSessionCache(
+            openSession = { context -> RootCoreAccess.open(context) },
+            closeSession = RootCoreAccess::close
+        )
         Log.i(TAG, "WORKER_CYCLE_START")
 
         try {
-            while (true) {
-                val uuid = coordinator.nextPendingUuid()
-
-                if (uuid == null) {
-                    if (coordinator.stopIfNoPending()) {
-                        Log.i(TAG, "WORKER_QUEUE_EMPTY")
-                        break
-                    }
-                    continue
+            RoutineWorkerCycle.run(
+                coordinator = coordinator,
+                processRoutine = { uuid ->
+                    processRoutine(
+                        uuid = uuid,
+                        getSession = sessions::get,
+                        invalidateSession = { failedSession ->
+                                            sessions.invalidateIfUnusable(failedSession)
+                                            Unit
+                                        }
+                    )
+                },
+                onQueueEmpty = {
+                    Log.i(TAG, "WORKER_QUEUE_EMPTY")
                 }
-
-                // One RootCore session is shared by every operation handled
-                // during this active worker cycle.
-                if (processRoutine(
-                    uuid = uuid,
-                    getSession = { context ->
-                        session ?: RootCoreAccess.open(context).also {
-                            session = it
-                        }
-                    },
-                    invalidateSession = { failedSession ->
-                        if (session === failedSession) {
-                            RootCoreAccess.close(failedSession)
-                            session = null
-                        }
-                    }
-                )) {
-                    break
-                }
-            }
+            )
         } finally {
             // Close Root Core only after the active queue cycle has finished.
-            session?.let(RootCoreAccess::close)
+            sessions.close()
             Log.i(TAG, "WORKER_CYCLE_STOPPED")
             notifyWorkerStopped()
         }
@@ -260,26 +249,28 @@ internal object SamsungRoutineDispatcher {
                 )
             }
         } catch (error: Exception) {
-            activeSession?.let { failedSession ->
-                if (!RootCoreAccess.isUsable(failedSession)) {
-                    invalidateSession(failedSession)
-                }
+            RoutineWorkerFailureHandler.handle(
+                activeSession = activeSession,
+                invalidateSession = invalidateSession
+            ) {
+                val failedRequestIds = coordinator.inFlightRequestIds()
+                val failedRequestId =
+                    failedRequestIds.firstOrNull() ?: requestId
+                val released =
+                    coordinator.releaseAfterFailure(confirmedAttempt)
+
+                Log.e(
+                    TAG,
+                    "DISPATCH_FAILED request=$failedRequestId " +
+                        "related=${failedRequestIds.drop(1).joinToString(",")} " +
+                        "uuid=$uuid released=${released != null} " +
+                        "deferred=$confirmedAttempt error=${error.message}",
+                    error
+                )
+
+                showFailure(error)
             }
 
-            val failedRequestIds = coordinator.inFlightRequestIds()
-            val failedRequestId = failedRequestIds.firstOrNull() ?: requestId
-            val released = coordinator.releaseAfterFailure(confirmedAttempt)
-
-            Log.e(
-                TAG,
-                "DISPATCH_FAILED request=$failedRequestId " +
-                    "related=${failedRequestIds.drop(1).joinToString(",")} " +
-                    "uuid=$uuid released=${released != null} " +
-                    "deferred=$confirmedAttempt error=${error.message}",
-                error
-            )
-
-            showFailure(error)
             return confirmedAttempt
         }
     }
