@@ -19,6 +19,10 @@ android {
     namespace = "com.routinebridge"
     compileSdk = 35
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.routinebridge"
         manifestPlaceholders["appLabel"] = "RoutineBridge"

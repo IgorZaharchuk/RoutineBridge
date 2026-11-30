@@ -154,7 +154,7 @@ class RootCoreDiagnosticsActivity : Activity() {
                 }
 
                 fun drain() {
-                    RoutineWorkerCycle.run(coordinator) { uuid ->
+                    RoutineWorkerCycle.run(coordinator, processRoutine = { uuid ->
                         val started = coordinator.beginNext(uuid)
                             ?: error("Could not begin queued command $uuid")
                         check(started.command.routineUuid == uuid)
@@ -172,7 +172,7 @@ class RootCoreDiagnosticsActivity : Activity() {
                         }
                         processed.add(uuid)
                         false
-                    }
+                    })
                     coordinator.takeCallbacksIfStopped()
                         ?.forEach { it.invoke() }
                 }
