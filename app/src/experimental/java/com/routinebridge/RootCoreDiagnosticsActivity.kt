@@ -3,9 +3,16 @@ package com.routinebridge
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Bundle
+import android.os.Build
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -20,26 +27,131 @@ class RootCoreDiagnosticsActivity : Activity() {
     private val buttons = mutableListOf<Button>()
     private lateinit var output: TextView
     private var session: RootCoreSession? = null
+    private val logMessages = StringBuilder()
+
+    private val bg = Color.rgb(18, 18, 18)
+    private val surface = Color.rgb(30, 30, 30)
+    private val variant = Color.rgb(25, 31, 45)
+    private val blue = Color.rgb(74, 144, 217)
+    private val white = Color.WHITE
+    private val secondary = Color.rgb(208, 214, 226)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
+        window.decorView.systemUiVisibility = 0
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 20, 24, 20)
+            setBackgroundColor(bg)
+            setPadding(dp(20), dp(16), dp(20), dp(16))
         }
-        output = TextView(this).apply {
-            text = "Ready"
-            textSize = 13f
-            setPadding(8, 12, 8, 12)
+        content.setOnApplyWindowInsetsListener { view, insets ->
+            val bars = if (Build.VERSION.SDK_INT >= 30) {
+                insets.getInsets(WindowInsets.Type.systemBars())
+            } else {
+                @Suppress("DEPRECATION")
+                android.graphics.Insets.of(
+                    insets.systemWindowInsetLeft,
+                    insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight,
+                    insets.systemWindowInsetBottom
+                )
+            }
+            view.setPadding(
+                dp(20) + bars.left,
+                dp(16) + bars.top,
+                dp(20) + bars.right,
+                dp(16) + bars.bottom
+            )
+            insets
         }
-        val scroll = ScrollView(this)
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        header.addView(
+            makeText("RoutineBridge", 20f, white, true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        header.addView(
+            makeButton("BACK") { finish() },
+            LinearLayout.LayoutParams(dp(76), dp(40))
+        )
+        content.addView(
+            header,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(4)
+            }
+        )
+        content.addView(
+            makeText("RootCore diagnostics", 14f, secondary),
+            LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(12)
+            }
+        )
+
+        val testsScroll = ScrollView(this)
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        scroll.addView(list)
-        content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        content.addView(output, LinearLayout.LayoutParams(-1, -2))
+        testsScroll.addView(list)
+        content.addView(testsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val logPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(surface, 10)
+        }
+        val logHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        logHeader.addView(
+            makeText("TEST LOG", 14f, white, true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        logHeader.addView(
+            makeButton("COPY") {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText("RoutineBridge diagnostics log", synchronized(logMessages) { logMessages.toString() })
+                )
+                append("Log copied to clipboard")
+            },
+            LinearLayout.LayoutParams(dp(76), dp(36))
+        )
+        logPanel.addView(logHeader)
+
+        output = TextView(this).apply {
+            text = "Ready"
+            textSize = 12f
+            setTextColor(secondary)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = rounded(variant, 8)
+            textIsSelectable = true
+        }
+        val logScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(output)
+        }
+        logPanel.addView(
+            logScroll,
+            LinearLayout.LayoutParams(-1, dp(150)).apply {
+                topMargin = dp(8)
+            }
+        )
+        content.addView(
+            logPanel,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(10)
+            }
+        )
 
         addButton(list, "1. OPEN SESSION") {
             runTest {
@@ -216,25 +328,61 @@ class RootCoreDiagnosticsActivity : Activity() {
             }
         }
 
-        addButton(list, "BACK") { finish() }
         setContentView(content)
+        content.requestApplyInsets()
     }
 
     private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
-        val button = Button(this).apply {
-            text = label
-            isAllCaps = false
-            setOnClickListener { action() }
-        }
+        val button = makeButton(label, action)
         buttons.add(button)
         parent.addView(
             button,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+                dp(48)
+            ).apply {
+                bottomMargin = dp(8)
+            }
         )
     }
+
+    private fun makeButton(label: String, action: () -> Unit) =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            setTextColor(white)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = android.view.Gravity.CENTER
+            background = rounded(variant, 8)
+            stateListAnimator = null
+            elevation = 0f
+            minimumWidth = 0
+            minHeight = dp(40)
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { action() }
+        }
+
+    private fun makeText(
+        value: String,
+        size: Float,
+        color: Int,
+        bold: Boolean = false
+    ) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+
+    private fun rounded(color: Int, radius: Int) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun dp(value: Int) =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun runTest(block: () -> String) {
         setBusy(true)
@@ -323,9 +471,16 @@ class RootCoreDiagnosticsActivity : Activity() {
             "routine_list?routine_type=normal&condition_type=manual"
 
     private fun append(message: String) {
+        synchronized(logMessages) {
+            if (logMessages.isNotEmpty()) logMessages.append('\n')
+            logMessages.append(message)
+        }
         runOnUiThread {
             if (!isFinishing && !isDestroyed) {
                 output.append("\n$message")
+                output.post {
+                    (output.parent as? ScrollView)?.fullScroll(ViewGroup.FOCUS_DOWN)
+                }
             }
         }
     }
