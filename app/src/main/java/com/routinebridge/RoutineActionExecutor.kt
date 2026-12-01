@@ -1,7 +1,7 @@
 package com.routinebridge
 
-import android.content.ComponentName
 import android.content.Context
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 
@@ -30,7 +30,7 @@ internal class RoutineActionExecutor(
     private val localizedContext = AppLocale.wrap(context)
 
     /**
-     * Performs exactly one physical Samsung launch operation.
+     * Performs exactly one physical Samsung launch operation as root.
      *
      * Queueing, coalescing and serialization belong to the dispatcher.
      * This class does not debounce, lock UUIDs or retry timed-out launches.
@@ -51,7 +51,7 @@ internal class RoutineActionExecutor(
             localizedContext.getString(R.string.root_core_invalid_uid)
         }
 
-        val routine = repository.load().firstOrNull {
+        val routine = repository.load(session).firstOrNull {
             it.uuid == routineUuid
         } ?: throw IllegalStateException(
             localizedContext.getString(
@@ -94,26 +94,22 @@ internal class RoutineActionExecutor(
             )
         }
 
-        Log.i(LOG_TAG, "SAMSUNG_LAUNCH request=${requestIds.firstOrNull() ?: "unknown"} related=${requestIds.drop(1).joinToString(",")} uuid=$routineUuid")
+        Log.i(
+            LOG_TAG,
+            "SAMSUNG_ROOT_LAUNCH_START request=${requestIds.firstOrNull() ?: "unknown"} uuid=$routineUuid"
+        )
         val launchStart = SystemClock.elapsedRealtime()
 
-        RootCoreProtocol.launchActivity(
-            context = context,
-            component = ComponentName(
-                "com.samsung.android.app.routines",
-                "com.samsung.android.app.routines.ui.shortcut.ShortcutLaunchActivity"
-            ),
-            action = null,
-            extras = mapOf(
-                "EXTRA_KEY_ROUTINE_UUID" to routineUuid
-            ),
-            flags = 0x10008000
+        val launchOutput = RootCoreProtocol.launchRoutine(
+            session = session,
+            routineUuid = routineUuid,
+            userId = Process.myUid() / 100000
         )
 
         Log.i(
             LOG_TAG,
-            "SAMSUNG_RETURN request=${requestIds.firstOrNull() ?: "unknown"} " +
-                "elapsed=${SystemClock.elapsedRealtime() - launchStart}ms"
+            "SAMSUNG_ROOT_LAUNCH_RETURN request=${requestIds.firstOrNull() ?: "unknown"} " +
+                "elapsed=${SystemClock.elapsedRealtime() - launchStart}ms output=$launchOutput"
         )
 
         val deadline = SystemClock.elapsedRealtime() + CONFIRMATION_TIMEOUT_MS
@@ -121,7 +117,7 @@ internal class RoutineActionExecutor(
 
         fun readActualState(): Boolean? {
             return try {
-                repository.load().firstOrNull {
+                repository.load(session).firstOrNull {
                     it.uuid == routineUuid
                 }?.isRunning
             } catch (error: Exception) {
@@ -177,7 +173,6 @@ internal class RoutineActionExecutor(
             targetState = targetState,
             actualState = actual
         )
-
     }
 
     private companion object {

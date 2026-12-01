@@ -1,24 +1,22 @@
 package com.routinebridge
 
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
 import com.rootcore.RootCoreArguments
 import com.rootcore.RootCoreSession
 
 /**
- * Fixed Samsung operations. Provider access runs as UID 0 through a trusted
- * application-owned helper; Activity launch stays in the registered app process.
+ * Fixed Samsung operations executed through RootCore with UID 0.
+ * The remote helper exposes only the Provider query and routine launch
+ * operations required by RoutineBridge.
  */
 internal object RootCoreProtocol {
+
+    private const val HELPER_CLASS = "com.routinebridge.RootSamsungOperations"
 
     fun queryProvider(
         session: RootCoreSession,
         uri: String
     ): String {
-        val helper = session.createObject<Any>(
-            "com.routinebridge.RootProviderQuery"
-        )
+        val helper = session.createObject<Any>(HELPER_CLASS)
         return try {
             helper.invoke(
                 "query",
@@ -32,20 +30,23 @@ internal object RootCoreProtocol {
         }
     }
 
-    fun launchActivity(
-        context: Context,
-        component: ComponentName,
-        action: String?,
-        extras: Map<String, Long>,
-        flags: Int
-    ) {
-        val intent = Intent().setComponent(component).addFlags(flags)
-        if (action != null) {
-            intent.action = action
+    fun launchRoutine(
+        session: RootCoreSession,
+        routineUuid: Long,
+        userId: Int
+    ): String {
+        val helper = session.createObject<Any>(HELPER_CLASS)
+        return try {
+            helper.invoke(
+                "launchRoutine",
+                String::class.java,
+                RootCoreArguments.builder()
+                    .add(Long::class.javaPrimitiveType!!, routineUuid)
+                    .add(Int::class.javaPrimitiveType!!, userId)
+                    .build()
+            )
+        } finally {
+            helper.close()
         }
-        extras.forEach { (key, value) ->
-            intent.putExtra(key, value)
-        }
-        context.applicationContext.startActivity(intent)
     }
 }
