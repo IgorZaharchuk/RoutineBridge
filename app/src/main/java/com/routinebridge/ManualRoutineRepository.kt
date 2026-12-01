@@ -45,19 +45,17 @@ class ManualRoutineRepository(
                 messages.getString(R.string.provider_missing_name_column)
             }
 
-            val rowCount = invoke<Int>(cursor, "getCount")
-            val rows = ArrayList<ManualRoutine>(rowCount.coerceAtLeast(0))
-
-            while (invoke<Boolean>(cursor, "moveToNext")) {
+            val rows = ArrayList<ManualRoutine>(getCount(cursor).coerceAtLeast(0))
+            while (moveToNext(cursor)) {
                 val rowNumber = rows.size + 1
 
-                val uuid = invoke<Long>(cursor, "getLong", uuidIndex)
+                val uuid = getLong(cursor, uuidIndex)
                     .takeIf { it > 0L }
                     ?: throw IllegalStateException(
                         messages.getString(R.string.provider_invalid_uuid, rowNumber)
                     )
 
-                val name = invokeNullableString(cursor, "getString", nameIndex)
+                val name = getString(cursor, nameIndex)
                     ?.trim()
                     ?.takeIf { it.isNotEmpty() }
                     ?: throw IllegalStateException(
@@ -79,23 +77,42 @@ class ManualRoutineRepository(
     }
 
     private fun columnIndex(cursor: RootObject<Any>, name: String): Int {
-        return invoke(cursor, "getColumnIndex", name)
-    }
-
-    private fun readBoolean(cursor: RootObject<Any>, index: Int): Boolean? {
-        if (index < 0 || invoke<Boolean>(cursor, "isNull", index)) {
-            return null
-        }
-        return invoke<Int>(cursor, "getInt", index) != 0
-    }
-
-    private fun invoke(
-        cursor: RootObject<Any>,
-        method: String,
-        index: Int
-    ): Int {
         return cursor.invoke(
-            method,
+            "getColumnIndex",
+            Int::class.javaPrimitiveType!!,
+            RootCoreArguments.builder().add(String::class.java, name).build()
+        )
+    }
+
+    private fun getCount(cursor: RootObject<Any>): Int {
+        return cursor.invoke(
+            "getCount",
+            Int::class.javaPrimitiveType!!,
+            RootCoreArguments.empty()
+        )
+    }
+
+    private fun moveToNext(cursor: RootObject<Any>): Boolean {
+        return cursor.invoke(
+            "moveToNext",
+            Boolean::class.javaPrimitiveType!!,
+            RootCoreArguments.empty()
+        )
+    }
+
+    private fun getLong(cursor: RootObject<Any>, index: Int): Long {
+        return cursor.invoke(
+            "getLong",
+            Long::class.javaPrimitiveType!!,
+            RootCoreArguments.builder()
+                .add(Int::class.javaPrimitiveType!!, index)
+                .build()
+        )
+    }
+
+    private fun getInt(cursor: RootObject<Any>, index: Int): Int {
+        return cursor.invoke(
+            "getInt",
             Int::class.javaPrimitiveType!!,
             RootCoreArguments.builder()
                 .add(Int::class.javaPrimitiveType!!, index)
@@ -103,43 +120,29 @@ class ManualRoutineRepository(
         )
     }
 
-    private fun invoke(
-        cursor: RootObject<Any>,
-        method: String,
-        value: String
-    ): Int {
+    private fun getString(cursor: RootObject<Any>, index: Int): String? {
         return cursor.invoke(
-            method,
-            Int::class.javaPrimitiveType!!,
-            RootCoreArguments.builder()
-                .add(String::class.java, value)
-                .build()
-        )
-    }
-
-    private inline fun <reified T> invoke(
-        cursor: RootObject<Any>,
-        method: String
-    ): T {
-        return cursor.invoke(
-            method,
-            T::class.javaObjectType,
-            RootCoreArguments.empty()
-        )
-    }
-
-    private fun invokeNullableString(
-        cursor: RootObject<Any>,
-        method: String,
-        index: Int
-    ): String? {
-        return cursor.invoke(
-            method,
+            "getString",
             String::class.java,
             RootCoreArguments.builder()
                 .add(Int::class.javaPrimitiveType!!, index)
                 .build()
         )
+    }
+
+    private fun isNull(cursor: RootObject<Any>, index: Int): Boolean {
+        return cursor.invoke(
+            "isNull",
+            Boolean::class.javaPrimitiveType!!,
+            RootCoreArguments.builder()
+                .add(Int::class.javaPrimitiveType!!, index)
+                .build()
+        )
+    }
+
+    private fun readBoolean(cursor: RootObject<Any>, index: Int): Boolean? {
+        if (index < 0 || isNull(cursor, index)) return null
+        return getInt(cursor, index) != 0
     }
 
     private companion object {
