@@ -5,7 +5,7 @@ import com.rootcore.RootCoreSession
 import com.rootcore.RootObject
 
 internal data class RemoteProviderCursor(
-    val repository: RootObject<Any>,
+    val repository: RootObject<ManualRoutineRepository>,
     val cursor: RootObject<Any>
 )
 
@@ -21,7 +21,7 @@ internal object RootCoreProtocol {
             ManualRoutineRepository::class.java
         )
         try {
-            val cursor = repository.invokeObject(
+            val cursor = repository.invokeObject<Any>(
                 "openProviderCursor",
                 RootCoreArguments.builder()
                     .add(String::class.java, uri)
