@@ -1,6 +1,5 @@
 package com.routinebridge
 
-import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import com.rootcore.RootCore
@@ -15,26 +14,11 @@ internal class RootCoreAccessException(cause: Exception) : IllegalStateException
 internal object RootCoreAccess {
     private const val TAG = "RoutineBridge"
 
+    // RoutineBridge uses only fixed Android API calls in RootCoreProtocol.
+    // Object creation and invocation are required; field reads/writes stay denied.
     private val policy = RootCorePolicy.builder()
-        .allowQueryProvider()
-        .allowProviderAuthority(
-            "com.samsung.android.app.routines.externalprovider"
-        )
-        .allowUriExtension()
-        .allowLaunchActivity()
-        .allowComponentNameExtension()
-        .allowIntentExtension()
-        .allowActivity(
-            ComponentName(
-                "com.samsung.android.app.routines",
-                "com.samsung.android.app.routines.ui.shortcut.ShortcutLaunchActivity"
-            ),
-            null,
-            0x10008000,
-            mapOf(
-                "EXTRA_KEY_ROUTINE_UUID" to RootCorePolicy.ExtraType.LONG
-            )
-        )
+        .allowCreate()
+        .allowInvoke()
         .build()
 
     fun open(
@@ -82,6 +66,7 @@ internal object RootCoreAccess {
                 "ROOT_SESSION_CLOSE_BEGIN session=$sessionId"
             )
 
+            RootCoreProtocol.release(session)
             session.close()
 
             Log.i(
