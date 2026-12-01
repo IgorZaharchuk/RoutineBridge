@@ -116,7 +116,7 @@ internal class RoutineActionExecutor(
 
         fun readActualState(): Boolean? {
             return try {
-                repository.load(session).firstOrNull {
+                repository.load(context, session).firstOrNull {
                     it.uuid == routineUuid
                 }?.isRunning
             } catch (error: Exception) {
