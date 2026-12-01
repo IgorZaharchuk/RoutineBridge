@@ -16,9 +16,12 @@ import com.rootcore.RootObject
  */
 internal object RootCoreProtocol {
 
-    private const val ROUTINE_PACKAGE = "com.samsung.android.app.routines"
-    private const val ROUTINE_ACTIVITY =
-        "com.samsung.android.app.routines.ui.shortcut.ShortcutLaunchActivity"
+    private val providerColumns = listOf(
+        "uuid",
+        "name",
+        "is_running",
+        "is_enabled"
+    )
 
     private class Environment(
         val packageContext: RootObject<Any>,
@@ -60,17 +63,13 @@ internal object RootCoreProtocol {
             ) ?: throw IllegalStateException("Samsung provider returned no cursor")
 
             try {
-                val columnArray = cursor.invokeObject<Any>(
-                    "getColumnNames",
-                    RootCoreArguments.empty()
-                ) ?: throw IllegalStateException("Samsung provider returned no columns")
-
-                val columns = try {
-                    List(columnArray.getArrayLength()) { index ->
-                        columnArray.getArrayElement(index, String::class.java)
-                    }
-                } finally {
-                    closeQuietly(columnArray)
+                val columns = providerColumns.mapNotNull { name ->
+                    val index = cursor.invoke<Int>(
+                        "getColumnIndex",
+                        Int::class.javaPrimitiveType!!,
+                        arguments("java.lang.String" to name)
+                    )
+                    if (index >= 0) name to index else null
                 }
 
                 val rows = ArrayList<RootCoreValue>()
@@ -82,7 +81,7 @@ internal object RootCoreProtocol {
                     )
                 ) {
                     val cells = LinkedHashMap<String, RootCoreValue>()
-                    columns.indices.forEach { index ->
+                    columns.forEach { (_, index) ->
                         val value: String? = cursor.invoke(
                             "getString",
                             String::class.java,
@@ -97,7 +96,7 @@ internal object RootCoreProtocol {
                 return RootCoreValue.map(
                     mapOf(
                         "columns" to RootCoreValue.array(
-                            columns.map { RootCoreValue.of(it) }
+                            columns.map { RootCoreValue.of(it.first) }
                         ),
                         "rows" to RootCoreValue.array(rows)
                     )
