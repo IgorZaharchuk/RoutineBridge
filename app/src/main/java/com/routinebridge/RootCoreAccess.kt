@@ -17,6 +17,8 @@ internal object RootCoreAccess {
     // RoutineBridge uses RootCore only to establish and verify the root session.
     // No remote object operations are required by the current Samsung bridge path.
     private val policy = RootCorePolicy.builder()
+        .allowCreate()
+        .allowInvoke()
         .build()
 
     fun open(
