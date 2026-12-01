@@ -4,6 +4,11 @@ import com.rootcore.RootCoreArguments
 import com.rootcore.RootCoreSession
 import com.rootcore.RootObject
 
+internal data class RemoteProviderCursor(
+    val repository: RootObject<Any>,
+    val cursor: RootObject<Any>
+)
+
 /** RootCore calls methods on the existing application repository class. */
 internal object RootCoreProtocol {
 
@@ -11,26 +16,48 @@ internal object RootCoreProtocol {
         session: RootCoreSession,
         uri: String,
         userId: Int
-    ): RootObject<Any> {
-        val repository = session.createObject<ManualRoutineRepository>(ManualRoutineRepository::class.java)
-        return try {
-            repository.invokeObject(
+    ): RemoteProviderCursor {
+        val repository = session.createObject<ManualRoutineRepository>(
+            ManualRoutineRepository::class.java
+        )
+        try {
+            val cursor = repository.invokeObject(
                 "openProviderCursor",
                 RootCoreArguments.builder()
                     .add(String::class.java, uri)
                     .add(Int::class.javaPrimitiveType!!, userId)
                     .build()
             ) ?: throw IllegalStateException("Samsung Provider returned no Cursor")
-        } finally {
-            repository.close()
+            return RemoteProviderCursor(repository, cursor)
+        } catch (error: Throwable) {
+            try {
+                repository.invoke(
+                    "closeProviderCursor",
+                    Void::class.java,
+                    RootCoreArguments.empty()
+                )
+            } catch (_: Throwable) {
+                // Preserve the original query failure.
+            } finally {
+                repository.close()
+            }
+            throw error
         }
     }
 
-    fun closeProviderCursor(cursor: RootObject<Any>) {
+    fun closeProviderCursor(remote: RemoteProviderCursor) {
         try {
-            cursor.invoke("close", Void::class.java, RootCoreArguments.empty())
+            remote.repository.invoke(
+                "closeProviderCursor",
+                Void::class.java,
+                RootCoreArguments.empty()
+            )
         } finally {
-            cursor.close()
+            try {
+                remote.cursor.close()
+            } finally {
+                remote.repository.close()
+            }
         }
     }
 
@@ -39,7 +66,9 @@ internal object RootCoreProtocol {
         routineUuid: Long,
         userId: Int
     ) {
-        val repository = session.createObject<ManualRoutineRepository>(ManualRoutineRepository::class.java)
+        val repository = session.createObject<ManualRoutineRepository>(
+            ManualRoutineRepository::class.java
+        )
         try {
             check(
                 repository.invoke(
