@@ -14,11 +14,9 @@ internal class RootCoreAccessException(cause: Exception) : IllegalStateException
 internal object RootCoreAccess {
     private const val TAG = "RoutineBridge"
 
-    // RoutineBridge uses only fixed Android API calls in RootCoreProtocol.
-    // Object creation and invocation are required; field reads/writes stay denied.
+    // RoutineBridge uses RootCore only to establish and verify the root session.
+    // No remote object operations are required by the current Samsung bridge path.
     private val policy = RootCorePolicy.builder()
-        .allowCreate()
-        .allowInvoke()
         .build()
 
     fun open(
@@ -66,7 +64,6 @@ internal object RootCoreAccess {
                 "ROOT_SESSION_CLOSE_BEGIN session=$sessionId"
             )
 
-            RootCoreProtocol.release(session)
             session.close()
 
             Log.i(
