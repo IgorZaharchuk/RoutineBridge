@@ -49,15 +49,16 @@ class RootSamsungOperations {
 
     private fun packageContext(userId: Int): Context {
         val activityThreadClass = Class.forName("android.app.ActivityThread")
-        val systemMain = activityThreadClass
-            .getDeclaredMethod("systemMain")
+        val activityThread = activityThreadClass
+            .getDeclaredMethod("currentActivityThread")
             .apply { isAccessible = true }
             .invoke(null)
+            ?: throw IllegalStateException("RootCore ActivityThread is unavailable")
 
         val systemContext = activityThreadClass
             .getDeclaredMethod("getSystemContext")
             .apply { isAccessible = true }
-            .invoke(systemMain) as Context
+            .invoke(activityThread) as Context
 
         val user = UserHandle::class.java
             .getDeclaredMethod("of", Int::class.javaPrimitiveType)
