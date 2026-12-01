@@ -43,6 +43,13 @@ jobs:
             app/libs/root-core-release.aar
           sha256sum app/libs/root-core-release.aar
 
+      - name: Verify legacy RootCore protocol is gone
+        run: |
+          if grep -RInE 'RootCoreRequest|RootCoreResponse|QUERY_PROVIDER|LAUNCH_ACTIVITY|allowQueryProvider|allowLaunchActivity' app/src/main; then
+            echo "Legacy RootCore API references remain"
+            exit 1
+          fi
+
       - name: Set up Gradle Wrapper
         run: chmod +x gradlew
 
