@@ -32,7 +32,7 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Build and test RootCore 0.13.0
+      - name: Build RootCore 0.13.0 AAR
         run: |
           chmod +x android-rootcore/gradlew
           ./android-rootcore/gradlew -p android-rootcore \
