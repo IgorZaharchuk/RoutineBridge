@@ -47,6 +47,19 @@ android {
             }
             isMinifyEnabled = false
         }
+
+        create("experimental") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".experimental"
+            versionNameSuffix = "-experimental"
+            manifestPlaceholders["appLabel"] = "RoutineBridge Experimental"
+            matchingFallbacks += listOf("release")
+
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {
@@ -60,7 +73,9 @@ android {
 }
 
 tasks.configureEach {
-    if (name == "packageRelease" || name == "bundleRelease") {
+    if (name == "packageRelease" || name == "bundleRelease" ||
+        name == "packageExperimental" || name == "bundleExperimental"
+    ) {
         doFirst {
             check(releaseSigningConfigured) {
                 "Release signing is not configured. Set ANDROID_KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD."
