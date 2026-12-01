@@ -51,7 +51,7 @@ internal class RoutineActionExecutor(
             localizedContext.getString(R.string.root_core_invalid_uid)
         }
 
-        val routine = repository.load(session).firstOrNull {
+        val routine = repository.load().firstOrNull {
             it.uuid == routineUuid
         } ?: throw IllegalStateException(
             localizedContext.getString(
@@ -98,7 +98,6 @@ internal class RoutineActionExecutor(
         val launchStart = SystemClock.elapsedRealtime()
 
         RootCoreProtocol.launchActivity(
-            session = session,
             context = context,
             component = ComponentName(
                 "com.samsung.android.app.routines",
@@ -122,7 +121,7 @@ internal class RoutineActionExecutor(
 
         fun readActualState(): Boolean? {
             return try {
-                repository.load(session).firstOrNull {
+                repository.load().firstOrNull {
                     it.uuid == routineUuid
                 }?.isRunning
             } catch (error: Exception) {
