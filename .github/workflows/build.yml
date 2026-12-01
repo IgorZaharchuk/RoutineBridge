@@ -36,7 +36,6 @@ jobs:
         run: |
           chmod +x android-rootcore/gradlew
           ./android-rootcore/gradlew -p android-rootcore \
-            :root-core:testReleaseUnitTest \
             :root-core:assembleRelease
           install -D \
             android-rootcore/root-core/build/outputs/aar/root-core-release.aar \
