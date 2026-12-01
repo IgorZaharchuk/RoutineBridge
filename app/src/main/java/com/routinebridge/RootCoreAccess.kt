@@ -14,8 +14,8 @@ internal class RootCoreAccessException(cause: Exception) : IllegalStateException
 internal object RootCoreAccess {
     private const val TAG = "RoutineBridge"
 
-    // RoutineBridge uses RootCore only to establish and verify the root session.
-    // No remote object operations are required by the current Samsung bridge path.
+    // Only the app-owned RootProviderQuery helper is created and invoked remotely.
+    // It accepts a fixed Provider URI and executes one fixed system command.
     private val policy = RootCorePolicy.builder()
         .allowCreate()
         .allowInvoke()
