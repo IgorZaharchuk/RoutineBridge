@@ -14,45 +14,31 @@ internal class RootCoreAccessException(cause: Exception) : IllegalStateException
 internal object RootCoreAccess {
     private const val TAG = "RoutineBridge"
 
-    // RootCore 0.13 exposes capability-level permissions. RoutineBridge creates
-    // only its own fixed Samsung adapter and invokes its typed Android API methods.
+    // RootCore 0.13 currently exposes capability-level CREATE/INVOKE grants.
+    // The only object RoutineBridge creates is its own ManualRoutineRepository.
     private val policy = RootCorePolicy.builder()
         .allowCreate()
         .allowInvoke()
         .build()
 
-    fun open(
-        context: Context,
-        timeoutMs: Long = 15_000L
-    ): RootCoreSession {
+    fun open(context: Context, timeoutMs: Long = 15_000L): RootCoreSession {
         return try {
             val session = RootCore.open(context.applicationContext, policy, timeoutMs)
-            Log.i(
-                TAG,
-                "ROOT_SESSION_OPEN session=${session.sessionId.take(8)}"
-            )
+            Log.i(TAG, "ROOT_SESSION_OPEN session=${session.sessionId.take(8)}")
             session
         } catch (error: Exception) {
             throw RootCoreAccessException(error)
         }
     }
 
-    fun isUsable(session: RootCoreSession): Boolean {
-        return try {
-            session.isConnected()
-        } catch (_: Exception) {
-            false
-        }
-    }
+    fun isUsable(session: RootCoreSession): Boolean =
+        try { session.isConnected() } catch (_: Exception) { false }
 
     fun invalidateIfUnusable(
         session: RootCoreSession,
         onInvalidate: (RootCoreSession) -> Unit
     ): Boolean {
-        if (isUsable(session)) {
-            return false
-        }
-
+        if (isUsable(session)) return false
         onInvalidate(session)
         return true
     }
@@ -60,18 +46,9 @@ internal object RootCoreAccess {
     fun close(session: RootCoreSession) {
         try {
             val sessionId = session.sessionId.take(8)
-
-            Log.i(
-                TAG,
-                "ROOT_SESSION_CLOSE_BEGIN session=$sessionId"
-            )
-
+            Log.i(TAG, "ROOT_SESSION_CLOSE_BEGIN session=$sessionId")
             session.close()
-
-            Log.i(
-                TAG,
-                "ROOT_SESSION_CLOSE_REQUESTED session=$sessionId"
-            )
+            Log.i(TAG, "ROOT_SESSION_CLOSE_REQUESTED session=$sessionId")
         } catch (error: Exception) {
             Log.w(TAG, "Failed to close Root Core session", error)
         }
