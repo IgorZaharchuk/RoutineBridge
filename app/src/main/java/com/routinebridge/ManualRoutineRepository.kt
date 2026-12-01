@@ -2,7 +2,6 @@ package com.routinebridge
 
 import android.content.Context
 import android.net.Uri
-import com.rootcore.RootCoreSession
 import com.rootcore.RootCoreValue
 
 class ManualRoutineRepository(
@@ -15,17 +14,7 @@ class ManualRoutineRepository(
     )
 
     fun load(): List<ManualRoutine> {
-        val session = RootCoreAccess.open(context)
-        return try {
-            load(session)
-        } finally {
-            RootCoreAccess.close(session)
-        }
-    }
-
-    fun load(session: RootCoreSession): List<ManualRoutine> {
         val result = RootCoreProtocol.queryProvider(
-            session,
             context,
             providerUri.toString()
         )
