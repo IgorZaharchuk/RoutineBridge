@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - experiment/rootcore-0130
   workflow_dispatch:
 
 permissions:
@@ -14,8 +15,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout RoutineBridge
         uses: actions/checkout@v7
+
+      - name: Checkout Android-RootCore v0.13.0
+        uses: actions/checkout@v7
+        with:
+          repository: IgorZaharchuk/Android-RootCore
+          ref: v0.13.0
+          path: android-rootcore
 
       - name: Set up JDK
         uses: actions/setup-java@v6
@@ -23,6 +31,17 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+
+      - name: Build and test RootCore 0.13.0
+        run: |
+          chmod +x android-rootcore/gradlew
+          ./android-rootcore/gradlew -p android-rootcore \
+            :root-core:testReleaseUnitTest \
+            :root-core:assembleRelease
+          install -D \
+            android-rootcore/root-core/build/outputs/aar/root-core-release.aar \
+            app/libs/root-core-release.aar
+          sha256sum app/libs/root-core-release.aar
 
       - name: Set up Gradle Wrapper
         run: chmod +x gradlew
