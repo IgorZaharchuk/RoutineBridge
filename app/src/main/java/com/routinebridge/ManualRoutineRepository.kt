@@ -28,10 +28,10 @@ class ManualRoutineRepository(
             providerUri.toString()
         )
 
-        val uuidRegex = Regex("""\\buuid=(\\d+)""")
-        val nameRegex = Regex("""\\bname=(.*?), icon_resource_id=""")
-        val runningRegex = Regex("""\\bis_running=([01])\\b""")
-        val enabledRegex = Regex("""\\bis_enabled=([01])\\b""")
+        val uuidRegex = Regex("""\buuid=(\d+)""")
+        val nameRegex = Regex("""\bname=(.*?), icon_resource_id=""")
+        val runningRegex = Regex("""\bis_running=([01])\b""")
+        val enabledRegex = Regex("""\bis_enabled=([01])\b""")
 
         val rows = result.lineSequence()
             .filter { it.startsWith("Row:") }
@@ -65,7 +65,7 @@ class ManualRoutineRepository(
 
         if (rows.isEmpty() && "No result found" !in result) {
             throw IllegalStateException(
-                messages.getString(R.string.provider_missing_rows) + "\\n$result"
+                messages.getString(R.string.provider_missing_rows) + "\n$result"
             )
         }
 
