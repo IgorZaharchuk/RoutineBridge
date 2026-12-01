@@ -26,10 +26,11 @@ class ManualRoutineRepository(
     fun load(session: RootCoreSession): List<ManualRoutine> {
         val result = RootCoreProtocol.queryProvider(
             session,
+            context,
             providerUri.toString()
         )
 
-        check(result.kind == RootCoreValue.Kind.STRUCT) {
+        check(result.kind == RootCoreValue.Kind.MAP) {
             messages.getString(R.string.provider_missing_columns)
         }
 
@@ -62,7 +63,7 @@ class ManualRoutineRepository(
         }
 
         return rows.mapIndexed { index, row ->
-            check(row.kind == RootCoreValue.Kind.STRUCT) {
+            check(row.kind == RootCoreValue.Kind.MAP) {
                 messages.getString(R.string.provider_missing_rows)
             }
             val cells = row.asFields()
