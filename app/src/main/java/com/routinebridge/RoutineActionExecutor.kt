@@ -1,7 +1,6 @@
 package com.routinebridge
 
 import android.content.Context
-import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 
@@ -100,16 +99,16 @@ internal class RoutineActionExecutor(
         )
         val launchStart = SystemClock.elapsedRealtime()
 
-        val launchOutput = RootCoreProtocol.launchRoutine(
+        RootCoreProtocol.launchRoutine(
             session = session,
             routineUuid = routineUuid,
-            userId = Process.myUid() / 100000
+            userId = contextUserId()
         )
 
         Log.i(
             LOG_TAG,
             "SAMSUNG_ROOT_LAUNCH_RETURN request=${requestIds.firstOrNull() ?: "unknown"} " +
-                "elapsed=${SystemClock.elapsedRealtime() - launchStart}ms output=$launchOutput"
+                "elapsed=${SystemClock.elapsedRealtime() - launchStart}ms"
         )
 
         val deadline = SystemClock.elapsedRealtime() + CONFIRMATION_TIMEOUT_MS
@@ -174,6 +173,8 @@ internal class RoutineActionExecutor(
             actualState = actual
         )
     }
+
+    private fun contextUserId(): Int = android.os.Process.myUid() / 100_000
 
     private companion object {
         const val LOG_TAG = "RoutineBridge"
