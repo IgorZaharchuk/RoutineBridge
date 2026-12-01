@@ -24,7 +24,7 @@ internal data class RoutineExecutionResult(
 internal class RoutineActionExecutor(
     private val context: Context,
     private val repository: ManualRoutineRepository =
-        ManualRoutineRepository(context)
+        ManualRoutineRepository()
 ) {
     private val localizedContext = AppLocale.wrap(context)
 
@@ -50,7 +50,7 @@ internal class RoutineActionExecutor(
             localizedContext.getString(R.string.root_core_invalid_uid)
         }
 
-        val routine = repository.load(session).firstOrNull {
+        val routine = repository.load(context, session).firstOrNull {
             it.uuid == routineUuid
         } ?: throw IllegalStateException(
             localizedContext.getString(
