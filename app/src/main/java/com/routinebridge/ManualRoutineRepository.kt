@@ -242,12 +242,44 @@ class ManualRoutineRepository {
         require(routineUuid > 0L) { "Routine UUID must be positive" }
         require(userId >= 0) { "Android user ID must not be negative" }
 
-        val intent = Intent().apply {
-            component = ComponentName(ROUTINE_PACKAGE, ROUTINE_ACTIVITY)
-            addFlags(ACTIVITY_FLAGS)
-            putExtra(ROUTINE_UUID_EXTRA, routineUuid)
+        // Match the working 0.9.10 RootCore launcher: invoke Android's
+        // Activity Manager command directly from the root process. A
+        // Context.startActivity() call from app_process is not equivalent
+        // and is rejected by ActivityTaskManager on Samsung firmware.
+        val command = listOf(
+            "/system/bin/am",
+            "start",
+            "--user", userId.toString(),
+            "-n", ComponentName(ROUTINE_PACKAGE, ROUTINE_ACTIVITY).flattenToShortString(),
+            "-f", ACTIVITY_FLAGS.toString(),
+            "--el", ROUTINE_UUID_EXTRA, routineUuid.toString()
+        )
+        val process = try {
+            ProcessBuilder(command)
+                .redirectErrorStream(true)
+                .redirectOutput(java.io.File("/dev/null"))
+                .start()
+        } catch (error: Exception) {
+            throw IllegalStateException("Could not start Samsung routine through Activity Manager", error)
         }
-        packageContext(userId).startActivity(intent)
+
+        try {
+            if (!process.waitFor(ACTIVITY_LAUNCH_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                process.waitFor(1, java.util.concurrent.TimeUnit.SECONDS)
+                throw IllegalStateException("Samsung Activity Manager launch timed out")
+            }
+            val exitCode = process.exitValue()
+            check(exitCode == 0) {
+                "Samsung Activity Manager launch failed with exit code $exitCode"
+            }
+        } catch (error: InterruptedException) {
+            process.destroyForcibly()
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("Samsung Activity Manager launch was interrupted", error)
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+        }
         return true
     }
 
