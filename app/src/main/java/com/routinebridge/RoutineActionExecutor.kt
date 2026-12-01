@@ -6,7 +6,6 @@ import android.os.SystemClock
 import android.util.Log
 
 import com.rootcore.RootCoreSession
-import com.rootcore.RootCoreValue
 
 internal enum class RoutineExecutionStatus {
     SUCCESS,
@@ -24,7 +23,7 @@ internal data class RoutineExecutionResult(
 )
 
 internal class RoutineActionExecutor(
-    context: Context,
+    private val context: Context,
     private val repository: ManualRoutineRepository =
         ManualRoutineRepository(context)
 ) {
@@ -69,9 +68,7 @@ internal class RoutineActionExecutor(
                 )
             )
             null -> throw IllegalStateException(
-                localizedContext.getString(
-                    R.string.routine_enabled_state_unknown
-                )
+                localizedContext.getString(R.string.routine_enabled_state_unknown)
             )
             true -> Unit
         }
@@ -102,13 +99,14 @@ internal class RoutineActionExecutor(
 
         RootCoreProtocol.launchActivity(
             session = session,
+            context = context,
             component = ComponentName(
                 "com.samsung.android.app.routines",
                 "com.samsung.android.app.routines.ui.shortcut.ShortcutLaunchActivity"
             ),
             action = null,
             extras = mapOf(
-                "EXTRA_KEY_ROUTINE_UUID" to RootCoreValue.of(routineUuid)
+                "EXTRA_KEY_ROUTINE_UUID" to routineUuid
             ),
             flags = 0x10008000
         )
