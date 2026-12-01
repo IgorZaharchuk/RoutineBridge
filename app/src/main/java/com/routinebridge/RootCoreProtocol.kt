@@ -12,7 +12,7 @@ internal object RootCoreProtocol {
         uri: String,
         userId: Int
     ): RootObject<Any> {
-        val repository = session.createObject(ManualRoutineRepository::class.java)
+        val repository = session.createObject<ManualRoutineRepository>(ManualRoutineRepository::class.java)
         return try {
             repository.invokeObject(
                 "openProviderCursor",
@@ -39,7 +39,7 @@ internal object RootCoreProtocol {
         routineUuid: Long,
         userId: Int
     ) {
-        val repository = session.createObject<Any>(ManualRoutineRepository::class.java)
+        val repository = session.createObject<ManualRoutineRepository>(ManualRoutineRepository::class.java)
         try {
             check(
                 repository.invoke(
