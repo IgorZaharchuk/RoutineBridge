@@ -131,7 +131,7 @@ internal object SamsungRoutineDispatcher {
             val context = appContext
                 ?: throw IllegalStateException("Dispatcher context is unavailable")
 
-            val repository = ManualRoutineRepository(context)
+            val repository = ManualRoutineRepository()
             val executor = RoutineActionExecutor(context, repository)
             val session = getSession(context)
             activeSession = session

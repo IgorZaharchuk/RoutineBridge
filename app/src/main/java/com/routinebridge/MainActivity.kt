@@ -36,7 +36,7 @@ class MainActivity : Activity() {
     }
 
     private val inputPersistence by lazy { RoutineInputPersistence(this) }
-    private val repository by lazy { ManualRoutineRepository(applicationContext) }
+    private val repository by lazy { ManualRoutineRepository() }
     private var inputs = emptyList<RoutineInput>()
     private var routines = emptyList<ManualRoutine>()
     private lateinit var status: TextView
@@ -268,7 +268,7 @@ class MainActivity : Activity() {
         setStatus(StatusType.LOADING, getString(R.string.loading_root_routines))
         refreshTask = refreshExecutor.submit {
             try {
-                val loaded = repository.load()
+                val loaded = repository.load(applicationContext)
                 runOnUiThread {
                     if (requestId != refreshRequestId) return@runOnUiThread
                     routines = loaded
