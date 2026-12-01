@@ -18,13 +18,6 @@ jobs:
       - name: Checkout RoutineBridge
         uses: actions/checkout@v7
 
-      - name: Checkout Android-RootCore v0.13.0
-        uses: actions/checkout@v7
-        with:
-          repository: IgorZaharchuk/Android-RootCore
-          ref: v0.13.0
-          path: android-rootcore
-
       - name: Set up JDK
         uses: actions/setup-java@v6
         with:
@@ -32,15 +25,12 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Build RootCore 0.13.0 AAR
+      - name: Download RootCore 0.13.0 AAR
         run: |
-          chmod +x android-rootcore/gradlew
-          ./android-rootcore/gradlew -p android-rootcore \
-            :root-core:assembleRelease
-          install -D \
-            android-rootcore/root-core/build/outputs/aar/root-core-release.aar \
-            app/libs/root-core-release.aar
-          sha256sum app/libs/root-core-release.aar
+          curl --fail --location --retry 3 \
+            https://github.com/IgorZaharchuk/Android-RootCore/releases/download/v0.13.0/root-core-release.aar \
+            --output app/libs/root-core-release.aar
+          echo "9ad18fd420df2f198bcd423acd7308f0b9cc414b5d52ba4395ed02e0f045fe81  app/libs/root-core-release.aar" | sha256sum --check
 
       - name: Verify legacy RootCore protocol is gone
         run: |
