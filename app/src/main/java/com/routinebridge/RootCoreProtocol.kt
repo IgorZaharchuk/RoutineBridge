@@ -81,13 +81,13 @@ internal object RootCoreProtocol {
                     )
                 ) {
                     val cells = LinkedHashMap<String, RootCoreValue>()
-                    columns.forEach { (_, index) ->
+                    columns.forEachIndexed { columnPosition, (_, cursorIndex) ->
                         val value: String? = cursor.invoke(
                             "getString",
                             String::class.java,
-                            arguments("int" to index)
+                            arguments("int" to cursorIndex)
                         )
-                        cells["c$index"] = value?.let(RootCoreValue::of)
+                        cells["c$columnPosition"] = value?.let(RootCoreValue::of)
                             ?: RootCoreValue.nullValue()
                     }
                     rows += RootCoreValue.map(cells)
