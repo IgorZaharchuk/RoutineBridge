@@ -463,5 +463,6 @@ class ManualRoutineRepository {
             "com.samsung.android.app.routines.ui.shortcut.ShortcutLaunchActivity"
         const val ROUTINE_UUID_EXTRA = "EXTRA_KEY_ROUTINE_UUID"
         const val ACTIVITY_FLAGS = 0x10008000
+        const val ACTIVITY_LAUNCH_TIMEOUT_SECONDS = 15L
     }
 }
