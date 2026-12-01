@@ -1,128 +1,92 @@
 package com.routinebridge
 
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.database.Cursor
+import android.net.Uri
+import android.os.UserHandle
 
 /**
- * Fixed Samsung operations executed inside RootCore's UID 0 process.
- * No caller-supplied executable, component, flags or shell command is accepted.
+ * Samsung-specific Android API adapter hosted inside RootCore's UID 0 process.
+ * Provider data stays in a Cursor; no shell output or textual protocol is used.
  */
 class RootSamsungOperations {
 
-    fun query(uri: String): String {
+    fun query(uri: String, userId: Int): Cursor {
         require(uri.startsWith(PROVIDER_URI_PREFIX)) {
             "Unsupported Samsung Provider URI"
         }
-        return runCommand(
-            listOf(CONTENT_COMMAND, "query", "--uri", uri),
-            QUERY_TIMEOUT_SECONDS
-        )
+        require(userId >= 0) { "Android user ID must not be negative" }
+
+        val cursor = packageContext(userId).contentResolver.query(
+            Uri.parse(uri),
+            null,
+            null,
+            null,
+            null
+        ) ?: throw IllegalStateException("Samsung Provider returned no Cursor")
+
+        return cursor
     }
 
-    /**
-     * Reproduces the 0.9.9 root Activity launch: /system/bin/am start,
-     * explicit Samsung component, original flags and UUID extra.
-     */
-    fun launchRoutine(routineUuid: Long, userId: Int): String {
+    fun launchRoutine(routineUuid: Long, userId: Int): Boolean {
         require(routineUuid > 0L) { "Routine UUID must be positive" }
         require(userId >= 0) { "Android user ID must not be negative" }
 
-        return runCommand(
-            listOf(
-                ACTIVITY_COMMAND,
-                "start",
-                "--user",
-                userId.toString(),
-                "-n",
-                ROUTINE_ACTIVITY,
-                "-f",
-                ACTIVITY_FLAGS,
-                "--el",
-                ROUTINE_UUID_EXTRA,
-                routineUuid.toString()
-            ),
-            ACTIVITY_TIMEOUT_SECONDS
-        )
+        val intent = Intent().apply {
+            component = ComponentName(
+                ROUTINE_PACKAGE,
+                ROUTINE_ACTIVITY
+            )
+            addFlags(ACTIVITY_FLAGS)
+            putExtra(ROUTINE_UUID_EXTRA, routineUuid)
+        }
+
+        packageContext(userId).startActivity(intent)
+        return true
     }
 
-    private fun runCommand(command: List<String>, timeoutSeconds: Long): String {
-        val process = ProcessBuilder(command)
-            .redirectErrorStream(true)
-            .start()
-        val output = ByteArrayOutputStream()
-        val readError = AtomicReference<Throwable?>()
+    private fun packageContext(userId: Int): Context {
+        val activityThreadClass = Class.forName("android.app.ActivityThread")
+        val systemMain = activityThreadClass
+            .getDeclaredMethod("systemMain")
+            .apply { isAccessible = true }
+            .invoke(null)
 
-        val reader = Thread({
-            try {
-                process.inputStream.use { input ->
-                    val buffer = ByteArray(4096)
-                    var total = 0
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total <= MAX_OUTPUT_BYTES) {
-                            output.write(buffer, 0, count)
-                        } else {
-                            readError.compareAndSet(
-                                null,
-                                IllegalStateException("Samsung command output exceeds the size limit")
-                            )
-                        }
-                    }
-                }
-            } catch (error: Throwable) {
-                readError.compareAndSet(null, error)
-            }
-        }, "RoutineBridge-RootCommandOutput").apply {
-            isDaemon = true
-            start()
-        }
+        val systemContext = activityThreadClass
+            .getDeclaredMethod("getSystemContext")
+            .apply { isAccessible = true }
+            .invoke(systemMain) as Context
 
-        try {
-            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-                process.waitFor(1L, TimeUnit.SECONDS)
-                throw IllegalStateException("Samsung command timed out")
-            }
+        val user = UserHandle::class.java
+            .getDeclaredMethod("of", Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+            .invoke(null, userId) as UserHandle
 
-            reader.join(READER_JOIN_TIMEOUT_MS)
-            check(!reader.isAlive) {
-                "Samsung command output stream did not close"
-            }
-            readError.get()?.let {
-                throw IllegalStateException("Failed to read Samsung command output", it)
-            }
+        val createPackageContextAsUser = Context::class.java.getMethod(
+            "createPackageContextAsUser",
+            String::class.java,
+            Int::class.javaPrimitiveType,
+            UserHandle::class.java
+        )
 
-            val text = output.toString(Charsets.UTF_8.name()).trim()
-            check(process.exitValue() == 0) {
-                "Samsung command failed (exitCode=${process.exitValue()}): $text"
-            }
-            return text
-        } finally {
-            if (process.isAlive) {
-                process.destroyForcibly()
-            }
-            try {
-                process.inputStream.close()
-            } catch (_: Exception) {
-            }
-        }
+        return createPackageContextAsUser.invoke(
+            systemContext,
+            CLIENT_PACKAGE,
+            Context.CONTEXT_INCLUDE_CODE or Context.CONTEXT_IGNORE_SECURITY,
+            user
+        ) as Context
     }
 
     private companion object {
-        const val CONTENT_COMMAND = "/system/bin/content"
-        const val ACTIVITY_COMMAND = "/system/bin/am"
+        const val CLIENT_PACKAGE = "com.routinebridge"
         const val PROVIDER_URI_PREFIX =
             "content://com.samsung.android.app.routines.externalprovider/routine_list"
+        const val ROUTINE_PACKAGE = "com.samsung.android.app.routines"
         const val ROUTINE_ACTIVITY =
-            "com.samsung.android.app.routines/com.samsung.android.app.routines.ui.shortcut.ShortcutLaunchActivity"
+            "com.samsung.android.app.routines.ui.shortcut.ShortcutLaunchActivity"
         const val ROUTINE_UUID_EXTRA = "EXTRA_KEY_ROUTINE_UUID"
-        const val ACTIVITY_FLAGS = "0x10008000"
-        const val QUERY_TIMEOUT_SECONDS = 10L
-        const val ACTIVITY_TIMEOUT_SECONDS = 15L
-        const val READER_JOIN_TIMEOUT_MS = 1_000L
-        const val MAX_OUTPUT_BYTES = 1_048_576
+        const val ACTIVITY_FLAGS = 0x10008000
     }
 }
